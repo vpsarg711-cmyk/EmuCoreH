@@ -1,6 +1,5 @@
 package com.sbro.emucoreh.ui.profile
 
-import android.app.Activity
 import android.app.Application
 import com.google.firebase.firestore.DocumentSnapshot
 import androidx.lifecycle.AndroidViewModel
@@ -179,13 +178,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         runAuthAction {
             repository.createAccount(email, password, displayName)
             "profile_account_created"
-        }
-    }
-
-    fun signInWithGoogle(activity: Activity) {
-        runAuthAction {
-            repository.signInWithGoogle(activity)
-            "profile_signed_in"
         }
     }
 

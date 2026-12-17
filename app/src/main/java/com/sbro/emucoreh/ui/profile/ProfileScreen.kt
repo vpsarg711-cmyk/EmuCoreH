@@ -317,10 +317,6 @@ fun ProfileScreen(
                 onSignIn = viewModel::signIn,
                 onCreateAccount = viewModel::createAccount,
                 onResetPassword = viewModel::sendPasswordReset,
-                onGoogleSignIn = {
-                    context.findActivity()?.let(viewModel::signInWithGoogle)
-                        ?: Toast.makeText(context, R.string.profile_google_failed, Toast.LENGTH_SHORT).show()
-                },
                 modifier = Modifier.weight(1f)
             )
         } else {
@@ -624,13 +620,18 @@ private fun AuthContent(
     onSignIn: (String, String) -> Unit,
     onCreateAccount: (String, String, String) -> Unit,
     onResetPassword: (String) -> Unit,
-    onGoogleSignIn: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var displayName by rememberSaveable { mutableStateOf("") }
     var createMode by rememberSaveable { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val submit = {
+        if (!isLoading) {
+            if (createMode) onCreateAccount(email, password, displayName) else onSignIn(email, password)
+        }
+    }
 
     LazyColumn(
         modifier = modifier,
@@ -686,6 +687,8 @@ private fun AuthContent(
                             onValueChange = { displayName = it },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions( imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
                             shape = neonShape(20.dp),
                             label = { Text(stringResource(R.string.profile_display_name)) },
                             leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) }
@@ -696,6 +699,8 @@ private fun AuthContent(
                         onValueChange = { email = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
                         shape = neonShape(20.dp),
                         label = { Text(stringResource(R.string.profile_email)) },
                         leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) }
@@ -705,6 +710,8 @@ private fun AuthContent(
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
                         shape = neonShape(20.dp),
                         label = { Text(stringResource(R.string.profile_password)) },
                         visualTransformation = PasswordVisualTransformation(),
@@ -713,13 +720,7 @@ private fun AuthContent(
                     Button(
                         shape = neonButtonShape(),
                         enabled = !isLoading,
-                        onClick = {
-                            if (createMode) {
-                                onCreateAccount(email, password, displayName)
-                            } else {
-                                onSignIn(email, password)
-                            }
-                        },
+                        onClick = { submit() },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (isLoading) {
@@ -727,16 +728,6 @@ private fun AuthContent(
                             Spacer(Modifier.width(10.dp))
                         }
                         Text(stringResource(if (createMode) R.string.profile_create_account else R.string.profile_sign_in))
-                    }
-                    OutlinedButton(
-                        shape = neonButtonShape(),
-                        enabled = !isLoading,
-                        onClick = onGoogleSignIn,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.AccountCircle, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.profile_google_sign_in))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
