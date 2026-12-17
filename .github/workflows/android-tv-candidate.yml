@@ -97,6 +97,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           validate-wrappers: false
+          cache-disabled: true
 
       # 7. Compilar APK Android TV
       - name: Build standard debug APK
