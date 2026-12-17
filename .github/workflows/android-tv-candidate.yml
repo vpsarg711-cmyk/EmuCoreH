@@ -1,4 +1,5 @@
 
+
 name: EmuCoreH Android TV candidate
 
 on:
@@ -20,8 +21,121 @@ jobs:
   build:
     name: Build standard APK
     runs-on: ubuntu-latest
+
+    env:
+      RUSTUP_TOOLCHAIN: "1.98.1"
+
     steps:
+      # 1. Descargar el codigo del repositorio
       - name: Checkout candidate branch
+        uses: actions/checkout@v4
+
+      # 2. Configurar Java
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 3. Configurar Android SDK
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      # 4. Instalar herramientas nativas de Android
+      - name: Install Android native build tools
+        run: |
+          sdkmanager "ndk;29.0.14206865" "cmake;3.30.5"
+
+      # 5. Instalar y seleccionar Rust para Android ARM64
+      - name: Install and configure Rust Android toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+          rustup target add aarch64-linux-android \
+            --toolchain "$RUSTUP_TOOLCHAIN"
+
+          echo "=== ACTIVE RUST TOOLCHAIN ==="
+          rustup show active-toolchain
+
+          echo "=== RUST COMPILER ==="
+          rustc --version --verbose
+
+          echo "=== CARGO VERSION ==="
+          cargo --version
+
+          echo "=== INSTALLED TARGETS ==="
+          rustup target list --installed
+
+          echo "=== VERIFY ANDROID CORE LIBRARY ==="
+
+          TARGET_LIBDIR="$(rustc --print target-libdir \
+            --target aarch64-linux-android)"
+
+          echo "Target library directory: $TARGET_LIBDIR"
+
+          test -d "$TARGET_LIBDIR"
+
+          CORE_LIB="$(find "$TARGET_LIBDIR" \
+            -maxdepth 1 \
+            -name 'libcore-*.rlib' \
+            -print -quit)"
+
+          if [ -z "$CORE_LIB" ]; then
+            echo "ERROR: Rust core library not found for ARM64 Android."
+            exit 1
+          fi
+
+          echo "Rust core library found: $CORE_LIB"
+          echo "Rust Android toolchain verified successfully."
+
+      # 6. Configurar Gradle
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      # 7. Compilar APK Android TV
+      - name: Build standard debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          chmod +x ./gradlew
+
+          ./gradlew :app:assembleDebug \
+            --no-daemon \
+            --stacktrace
+
+      # 8. Verificar que el APK exista
+      - name: Verify generated APK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK_PATH" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          echo "APK generated successfully:"
+          ls -lh "$APK_PATH"
+
+      # 9. Publicar APK como artefacto
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EmuCoreH-Standard-AndroidTV-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+ candidate branch
         uses: actions/checkout@v4
 
       - name: Set up Java 17
